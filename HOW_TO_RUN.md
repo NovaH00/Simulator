@@ -86,14 +86,15 @@ Type `exit` in the container shell to stop the simulator and clean up the contai
 
 ## Running the Example Nodes (Optional)
 
-Open a second shell in the running container:
+Open a second shell in the running container using:
 
 ```bash
-docker exec -it bfmc-sim bash
-source /sim_ws/devel/setup.bash
+./connect_shell.sh
 ```
 
-- **Keyboard control** (install `python3-pip` and `pynput` first if not present: `apt update && apt install -y python3-pip && pip3 install pynput`):
+(or manually with `docker exec -it bfmc-sim bash` followed by `source /sim_ws/devel/setup.bash`).
+
+- **Keyboard control** (`./run_simulator.sh` installs `pynput` automatically; if using manual Docker setup, run `apt update && apt install -y python3-pip && pip3 install pynput` first):
   ```bash
   rosrun example control.py
   ```

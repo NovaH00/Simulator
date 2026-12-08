@@ -70,6 +70,10 @@ docker run -it --rm \
   -w /sim_ws \
   "$IMAGE" bash -c "
     source /opt/ros/noetic/setup.bash
+    if ! python3 -c 'import pynput' >/dev/null 2>&1; then
+      echo 'Installing pynput for example control...'
+      apt-get update -qq && apt-get install -y -qq python3-pip >/dev/null && pip3 install -q pynput
+    fi
     if [[ ! -f devel/setup.bash || $FORCE_BUILD -eq 1 ]]; then
       catkin_make
     fi
