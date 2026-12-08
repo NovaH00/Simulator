@@ -15,7 +15,26 @@ This repository is a **ROS 1 (catkin) + Gazebo Classic** workspace.
 
 The simulator targets **ROS 1 Noetic** and **Gazebo Classic** (Ubuntu 20.04). On newer Linux distributions (such as Ubuntu 24.04) where ROS 1 is not natively available, run it inside a `osrf/ros:noetic-desktop-full` Docker container with X11 forwarding for the Gazebo GUI.
 
-## Running with Docker
+## Quick Start (Helper Script)
+
+Use `./run_simulator.sh` to start the container, build the workspace if needed, launch Gazebo, and drop into an interactive container shell:
+
+- **Map and car only (default):**
+  ```bash
+  ./run_simulator.sh
+  ```
+- **Map, car, and all objects (signs, obstacles, traffic lights):**
+  ```bash
+  ./run_simulator.sh --all
+  ```
+- **Force rebuild (`catkin_make`) before launching:**
+  ```bash
+  ./run_simulator.sh --build
+  ```
+
+Type `exit` in the container shell to stop the simulator and clean up the container.
+
+## Running with Docker (Manual)
 
 1. **Allow local Docker X11 access and start the container:**
 
