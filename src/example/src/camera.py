@@ -28,76 +28,189 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE
 
-from queue import Queue
-from threading import Event
-import rospy
+import argparse
+import sys
+import time
+from threading import Lock
+from typing import Dict, List, Optional
+
 import cv2
 import numpy as np
+import rospy
+from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
-from cv_bridge import CvBridge, CvBridgeError
+
+FRONT_TOPIC = "/automobile/image_raw"
+CAMERA_FEEDS = [
+    ("FRONT", FRONT_TOPIC),
+    ("LEFT", "/automobile/camera_left/image_raw"),
+    ("REAR", "/automobile/camera_rear/image_raw"),
+    ("RIGHT", "/automobile/camera_right/image_raw"),
+]
+GRID_WINDOW = "BFMC cameras"
 
 
 class CameraHandler:
-    def __init__(self, queue_size: int = 1):
+    def __init__(self, topics: List[str]):
         """
-        Subscribe to the Gazebo camera image topic and provide
-        OpenCV frames through a generator.
+        Subscribe to camera topics and keep the latest frame for each.
         """
         self.bridge = CvBridge()
-        self.image_queue = Queue(maxsize=queue_size)
+        self.frames: Dict[str, Optional[np.ndarray]] = {
+            topic: None for topic in topics
+        }
+        self.lock = Lock()
 
         rospy.init_node("CAMnod", anonymous=True)
 
-        self.image_sub = rospy.Subscriber(
-            "/automobile/image_raw",
-            Image,
-            self.callback,
-            queue_size=1
-        )
+        self.image_subs = [
+            rospy.Subscriber(
+                topic,
+                Image,
+                lambda msg, t=topic: self.callback(t, msg),
+                queue_size=1
+            )
+            for topic in topics
+        ]
 
         rospy.on_shutdown(self.shutdown)
 
-    def callback(self, data: Image) -> None:
+    def callback(self, topic: str, data: Image) -> None:
         """
-        Convert ROS image messages into OpenCV frames.
+        Convert a ROS image message into an OpenCV frame.
         """
         try:
             frame = self.bridge.imgmsg_to_cv2(
                 data,
                 desired_encoding="bgr8"
             )
-
-            # Keep only the latest frames if the queue is full.
-            if self.image_queue.full():
-                try:
-                    self.image_queue.get_nowait()
-                except Exception:
-                    pass
-
-            self.image_queue.put_nowait(frame)
+            with self.lock:
+                self.frames[topic] = frame
 
         except Exception as e:
-            rospy.logerr(f"Image conversion failed: {e}")
+            rospy.logerr(f"Image conversion failed on {topic}: {e}")
 
     def get_frames(self):
         """
-        Yield frames as they become available.
+        Yield the latest frame for each topic at about 30 Hz.
         """
+        delay = 1.0 / 30.0
         while not rospy.is_shutdown():
-            try:
-                yield self.image_queue.get(timeout=0.5)
-            except Exception:
-                continue
+            with self.lock:
+                snapshot = dict(self.frames)
+            yield snapshot
+            time.sleep(delay)
 
     def shutdown(self) -> None:
-        self.image_sub.unregister()
+        for sub in self.image_subs:
+            sub.unregister()
+
+
+def waiting_tile(text: str, width: int, height: int) -> np.ndarray:
+    """
+    Create a placeholder image for a feed without data.
+    """
+    tile = np.full((height, width, 3), 40, dtype=np.uint8)
+    cv2.putText(
+        tile,
+        text,
+        (10, height // 2),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (200, 200, 200),
+        1,
+        cv2.LINE_AA
+    )
+    return tile
+
+
+def make_tile(
+    label: str,
+    frame: Optional[np.ndarray],
+    width: int,
+    height: int
+) -> np.ndarray:
+    """
+    Resize one frame and add a label.
+    """
+    if frame is None:
+        tile = waiting_tile(f"{label}: waiting", width, height)
+    else:
+        tile = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+
+    cv2.rectangle(tile, (0, 0), (width, 26), (0, 0, 0), -1)
+    cv2.putText(
+        tile,
+        label,
+        (8, 19),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 255, 0),
+        1,
+        cv2.LINE_AA
+    )
+    return tile
+
+
+def build_grid(frames: Dict[str, Optional[np.ndarray]]) -> np.ndarray:
+    """
+    Build a 2x2 grid with the front, left, rear, and right feeds.
+    """
+    width, height = 320, 240
+    tiles = [
+        make_tile(label, frames.get(topic), width, height)
+        for label, topic in CAMERA_FEEDS
+    ]
+    top = np.hstack(tiles[:2])
+    bottom = np.hstack(tiles[2:])
+    return np.vstack((top, bottom))
+
+
+def parse_args() -> argparse.Namespace:
+    """
+    Read the image topic from the command line.
+    """
+    parser = argparse.ArgumentParser(
+        description=(
+            "Preview the vehicle cameras. "
+            "With no topic, show all four feeds."
+        )
+    )
+    parser.add_argument(
+        "topic",
+        nargs="?",
+        default=None,
+        help="Show only this image topic (default: show all four feeds)"
+    )
+    return parser.parse_args(rospy.myargv(argv=sys.argv)[1:])
+
 
 if __name__ == '__main__':
+    args = parse_args()
+
+    if args.topic:
+        topics = [args.topic]
+        window_name = f"Camera: {args.topic}"
+    else:
+        topics = [topic for _, topic in CAMERA_FEEDS]
+        window_name = GRID_WINDOW
+
     try:
-        handler = CameraHandler()
-        for frame in handler.get_frames():
-            cv2.imshow("Camera stream", frame)
-            key = cv2.waitKey(1)
+        handler = CameraHandler(topics)
+        for frames in handler.get_frames():
+            if args.topic:
+                image = frames.get(args.topic)
+                if image is None:
+                    image = waiting_tile("waiting for topic", 640, 480)
+            else:
+                image = build_grid(frames)
+
+            cv2.imshow(window_name, image)
+            if cv2.waitKey(1) == 27:
+                break
 
     except rospy.ROSInterruptException:
         pass
+
+    finally:
+        cv2.destroyAllWindows()

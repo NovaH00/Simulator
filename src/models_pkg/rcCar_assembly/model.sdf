@@ -42,12 +42,33 @@
       <name>wheel_front_right</name>
     </include>
     
-    <!-- including the camera link -->
+    <!-- including the front camera link -->
     <!-- 0.261799388 -->
     <include>
       <uri>model://camera</uri>
       <pose>0 0 0.2 0 0.2617 0</pose>
       <name>camera</name>
+    </include>
+
+    <!-- including the left camera link -->
+    <include>
+      <uri>model://camera_left</uri>
+      <pose>0 0.105 0.14 0 0.15 1.5707963</pose>
+      <name>camera_left</name>
+    </include>
+
+    <!-- including the rear camera link -->
+    <include>
+      <uri>model://camera_rear</uri>
+      <pose>-0.27 0 0.14 0 0.15 3.1415927</pose>
+      <name>camera_rear</name>
+    </include>
+
+    <!-- including the right camera link -->
+    <include>
+      <uri>model://camera_right</uri>
+      <pose>0 -0.105 0.14 0 0.15 -1.5707963</pose>
+      <name>camera_right</name>
     </include>
 
     <!-- includeing the car body -->
@@ -285,10 +306,67 @@
     </joint>
 
 
-    <!-- fixed joint for the camera -->
+    <!-- fixed joint for the front camera -->
     <joint name='joint_camera' type='fixed'>
       <parent>chassis::link</parent>
       <child>camera::link_camera</child>
+      <pose frame=''>0 0 0 0 -0 0</pose>
+      <physics>
+        <ode>
+          <limit>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </limit>
+          <suspension>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </suspension>
+        </ode>
+      </physics>
+    </joint>
+
+    <!-- fixed joint for the left camera -->
+    <joint name='joint_camera_left' type='fixed'>
+      <parent>chassis::link</parent>
+      <child>camera_left::link_camera</child>
+      <pose frame=''>0 0 0 0 -0 0</pose>
+      <physics>
+        <ode>
+          <limit>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </limit>
+          <suspension>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </suspension>
+        </ode>
+      </physics>
+    </joint>
+
+    <!-- fixed joint for the rear camera -->
+    <joint name='joint_camera_rear' type='fixed'>
+      <parent>chassis::link</parent>
+      <child>camera_rear::link_camera</child>
+      <pose frame=''>0 0 0 0 -0 0</pose>
+      <physics>
+        <ode>
+          <limit>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </limit>
+          <suspension>
+            <cfm>0</cfm>
+            <erp>0.2</erp>
+          </suspension>
+        </ode>
+      </physics>
+    </joint>
+
+    <!-- fixed joint for the right camera -->
+    <joint name='joint_camera_right' type='fixed'>
+      <parent>chassis::link</parent>
+      <child>camera_right::link_camera</child>
       <pose frame=''>0 0 0 0 -0 0</pose>
       <physics>
         <ode>

@@ -8,7 +8,7 @@ This repository is a **ROS 1 (catkin) + Gazebo Classic** workspace.
 - `src/models_pkg` — 3D SDF models for the car, track, traffic signs, traffic lights, and obstacles
 - `src/plugins_pkgs` — C++ Gazebo/ROS plugins (`car_plugin`, `gps_plugin`, `bno055_plugin`, `traffic_light_plugin`, `pedestrian_object_plugin`)
 - `src/utils` — Custom ROS messages (`localisation.msg`, `IMU.msg`)
-- `src/example` — Sample Python nodes (`control.py` for WASD keyboard control on `/automobile/command`, `camera.py` for previewing `/automobile/image_raw`)
+- `src/example` — Sample Python nodes (`control.py` for WASD keyboard control on `/automobile/command`, `camera.py` for previewing all four vehicle cameras in a 2x2 grid)
 - `src/traffic_light_pkg` — Traffic light state publisher (`tl_talker.py`)
 
 ## Prerequisites
@@ -98,10 +98,17 @@ Open a second shell in the running container using:
   ```bash
   rosrun example control.py
   ```
-- **Camera preview** (`/automobile/image_raw`):
+- **Camera preview** (all four feeds in a 2x2 grid):
   ```bash
   rosrun example camera.py
   ```
+
+  Show one feed:
+  ```bash
+  rosrun example camera.py /automobile/camera_left/image_raw
+  ```
+
+  The grid labels each feed as `FRONT`, `LEFT`, `REAR`, or `RIGHT`. Press `Esc` to close the preview window.
 
 ## Additional Documentation
 
