@@ -28,37 +28,76 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE
 
-
+from queue import Queue
+from threading import Event
 import rospy
 import cv2
 import numpy as np
 from sensor_msgs.msg import Image
 from cv_bridge import CvBridge, CvBridgeError
 
-class CameraHandler():
-    # ===================================== INIT==========================================
-    def __init__(self):
+
+class CameraHandler:
+    def __init__(self, queue_size: int = 1):
         """
-        Creates a bridge for converting the image from Gazebo image intro OpenCv image
+        Subscribe to the Gazebo camera image topic and provide
+        OpenCV frames through a generator.
         """
         self.bridge = CvBridge()
-        self.cv_image = np.zeros((640, 480))
-        rospy.init_node('CAMnod', anonymous=True)
-        self.image_sub = rospy.Subscriber("/automobile/image_raw", Image, self.callback)
-        rospy.spin()
+        self.image_queue = Queue(maxsize=queue_size)
 
-    def callback(self, data):
+        rospy.init_node("CAMnod", anonymous=True)
+
+        self.image_sub = rospy.Subscriber(
+            "/automobile/image_raw",
+            Image,
+            self.callback,
+            queue_size=1
+        )
+
+        rospy.on_shutdown(self.shutdown)
+
+    def callback(self, data: Image) -> None:
         """
-        :param data: sensor_msg array containing the image in the Gazsbo format
-        :return: nothing but sets [cv_image] to the usefull image that can be use in opencv (numpy array)
+        Convert ROS image messages into OpenCV frames.
         """
-        self.cv_image = self.bridge.imgmsg_to_cv2(data, "bgr8")
-        cv2.imshow("Frame preview", self.cv_image)
-        key = cv2.waitKey(1)
-    
-            
+        try:
+            frame = self.bridge.imgmsg_to_cv2(
+                data,
+                desired_encoding="bgr8"
+            )
+
+            # Keep only the latest frames if the queue is full.
+            if self.image_queue.full():
+                try:
+                    self.image_queue.get_nowait()
+                except Exception:
+                    pass
+
+            self.image_queue.put_nowait(frame)
+
+        except Exception as e:
+            rospy.logerr(f"Image conversion failed: {e}")
+
+    def get_frames(self):
+        """
+        Yield frames as they become available.
+        """
+        while not rospy.is_shutdown():
+            try:
+                yield self.image_queue.get(timeout=0.5)
+            except Exception:
+                continue
+
+    def shutdown(self) -> None:
+        self.image_sub.unregister()
+
 if __name__ == '__main__':
     try:
-        nod = CameraHandler()
+        handler = CameraHandler()
+        for frame in handler.get_frames():
+            cv2.imshow("Camera stream", frame)
+            key = cv2.waitKey(1)
+
     except rospy.ROSInterruptException:
         pass
