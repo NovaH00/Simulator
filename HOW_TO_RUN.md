@@ -10,6 +10,7 @@ This repository is a **ROS 1 (catkin) + Gazebo Classic** workspace.
 - `src/utils` — Custom ROS messages (`localisation.msg`, `IMU.msg`)
 - `src/example` — Sample Python nodes (`control.py` for WASD keyboard control on `/automobile/command`, `camera.py` for previewing all four vehicle cameras in a 2x2 grid)
 - `src/traffic_light_pkg` — Traffic light state publisher (`tl_talker.py`)
+- `src/remote_bridge` — TCP bridge for remote vehicle control and camera streaming
 
 ## Prerequisites
 
@@ -17,7 +18,7 @@ The simulator targets **ROS 1 Noetic** and **Gazebo Classic** (Ubuntu 20.04). On
 
 ## Quick Start (Helper Script)
 
-Use `./run_simulator.sh` to start the container, build the workspace if needed, launch Gazebo, and drop into an interactive container shell:
+Use `./run_simulator.sh` to start the container, build the workspace if needed, launch Gazebo, start the remote control bridge, and drop into an interactive container shell:
 
 - **Map and car only (default):**
   ```bash
@@ -32,7 +33,10 @@ Use `./run_simulator.sh` to start the container, build the workspace if needed, 
   ./run_simulator.sh --build
   ```
 
-Type `exit` in the container shell to stop the simulator and clean up the container.
+The helper script starts the remote bridge after the ROS master is ready. The
+bridge listens on `127.0.0.1:22222`.
+
+Type `exit` in the container shell to stop the simulator and bridge, and clean up the container.
 
 ## Running with Docker (Manual)
 
@@ -109,6 +113,20 @@ Open a second shell in the running container using:
   ```
 
   The grid labels each feed as `FRONT`, `LEFT`, `REAR`, or `RIGHT`. Press `Esc` to close the preview window.
+
+## Remote Control
+
+The `remote_bridge` package controls the vehicle over TCP and streams telemetry
+and all four camera feeds. `run_simulator.sh` starts it automatically after the
+simulator. If you launch the simulator manually, start the bridge with:
+
+```bash
+roslaunch remote_bridge remote_bridge.launch
+```
+
+See [`HOW_TO_CONTROL.md`](HOW_TO_CONTROL.md) for the client workflow, protocol
+summary, security setup, and troubleshooting. The full wire protocol is in
+[`SPECS.md`](SPECS.md).
 
 ## Additional Documentation
 

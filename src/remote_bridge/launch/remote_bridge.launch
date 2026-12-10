@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="port" default="22222"/>
+  <arg name="bind_address" default="127.0.0.1"/>
+  <arg name="video_rate" default="15.0"/>
+  <arg name="telemetry_rate" default="20.0"/>
+  <arg name="jpeg_quality" default="80"/>
+
+  <node pkg="remote_bridge" type="remote_bridge.py" name="remote_bridge" output="screen">
+    <param name="port" value="$(arg port)"/>
+    <param name="bind_address" value="$(arg bind_address)"/>
+    <param name="video_rate" value="$(arg video_rate)"/>
+    <param name="telemetry_rate" value="$(arg telemetry_rate)"/>
+    <param name="jpeg_quality" value="$(arg jpeg_quality)"/>
+  </node>
+</launch>
