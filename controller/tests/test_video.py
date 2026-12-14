@@ -3,19 +3,19 @@ import unittest
 import cv2
 import numpy as np
 
-from controller.network import (
-    CameraID,
-    FrameEncoding,
-    VideoFrame,
-    VideoMessage,
-)
-from controller.video import (
+from controller.main import (
     CAMERA_ORDER,
     TILE_HEIGHT,
     TILE_WIDTH,
     VideoGrid,
     build_grid,
     decode_frame,
+)
+from controller.network import (
+    CameraID,
+    FrameEncoding,
+    VideoFrame,
+    VideoMessage,
 )
 
 
