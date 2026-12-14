@@ -11,6 +11,7 @@ import math
 import queue
 import socket
 import struct
+import sys
 import threading
 import time
 from typing import Dict, Optional, Tuple
@@ -915,7 +916,51 @@ class ClientSession:
             self.bridge.on_client_disconnected(self)
 
 
+def _command_line_param(name: str, default: str) -> str:
+    """Return a private ROS command-line parameter or the default."""
+    prefix = f"_{name}:="
+    for arg in rospy.myargv()[1:]:
+        if arg.startswith(prefix):
+            return arg[len(prefix):]
+    return default
+
+
+def _bridge_endpoint() -> Tuple[str, int]:
+    """Return the configured bind address and port."""
+    bind_address = _command_line_param(
+        "bind_address",
+        str(rospy.get_param("/remote_bridge/bind_address", "127.0.0.1")),
+    )
+    port = int(_command_line_param(
+        "port",
+        str(rospy.get_param("/remote_bridge/port", 22222)),
+    ))
+    return bind_address, port
+
+
+def _port_is_in_use(bind_address: str, port: int) -> bool:
+    """Return True when another process already listens on the endpoint."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    try:
+        probe.bind((bind_address, port))
+    except OSError:
+        return True
+    finally:
+        probe.close()
+    return False
+
+
 def main() -> None:
+    bind_address, port = _bridge_endpoint()
+    if _port_is_in_use(bind_address, port):
+        print(
+            "Remote bridge is already listening on "
+            f"{bind_address}:{port}. Not starting a second instance.",
+            file=sys.stderr,
+        )
+        return
+
     rospy.init_node("remote_bridge")
     bridge = RemoteBridge()
     rospy.on_shutdown(bridge.shutdown)

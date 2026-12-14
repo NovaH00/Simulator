@@ -98,8 +98,10 @@ Open a second shell in the running container using:
 
 (or manually with `docker exec -it bfmc-sim bash` followed by `source /sim_ws/devel/setup.bash`).
 
-- **Keyboard control** (`./run_simulator.sh` installs `pynput` automatically; if using manual Docker setup, run `apt update && apt install -y python3-pip && pip3 install pynput` first):
+- **Keyboard control** (install `pynput` in the container first):
   ```bash
+  apt update && apt install -y python3-pip
+  pip3 install pynput
   rosrun example control.py
   ```
 - **Camera preview** (all four feeds in a 2x2 grid):

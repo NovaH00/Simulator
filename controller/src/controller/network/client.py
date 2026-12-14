@@ -3,7 +3,6 @@ from types import TracebackType
 from typing import Self
 
 from .protocol import (
-    DriveMessage,
     Message,
     MessagePayload,
     Protocol,
@@ -76,10 +75,6 @@ class Client:
         except ConnectionError:
             self.close()
             raise
-
-    def send_drive(self, speed: float, angle: float) -> None:
-        """Send one DRIVE command."""
-        self.send(DriveMessage(speed, angle))
 
     def receive(self) -> Message:
         """Read and parse one protocol message."""

@@ -67,7 +67,8 @@ until the whole message is sent or received.
 | `timestamp` | 8 bytes | Microseconds since the Unix epoch, `u64` |
 
 Timestamps in simulator-to-host messages use the simulator host's wall clock.
-Timestamps in host-to-simulator messages use the remote host's clock.
+Timestamps in host-to-simulator messages use the remote host's clock. The
+`TIMESTAMP` and `FRAME_TIMESTAMP` fields always use microseconds.
 
 ## 4. Message Framing
 
@@ -87,7 +88,7 @@ The common body follows the header:
 
 ```text
 SEQ         4 bytes   u32, per-direction sequence number
-TIMESTAMP   8 bytes   u64, time the message was sent
+TIMESTAMP   8 bytes   u64, microseconds since the Unix epoch, send time
 ```
 
 `SEQ` starts at 0 after each connection and increments by 1 for each message.
@@ -230,7 +231,7 @@ CAMERA_ID           1 byte    u8
 ENCODING            1 byte    u8
 WIDTH               2 bytes   u16, pixels
 HEIGHT              2 bytes   u16, pixels
-FRAME_TIMESTAMP     8 bytes   u64, time the bridge received the frame
+FRAME_TIMESTAMP     8 bytes   u64, microseconds since the Unix epoch, receive time
 FRAME_SIZE          4 bytes   u32, bytes in FRAME
 FRAME               variable  image data
 ```
@@ -240,7 +241,7 @@ FRAME               variable  image data
 | `CAMERA_ID` | 0 front, 1 left, 2 rear, 3 right |
 | `ENCODING` | 0 JPEG, 1 raw BGR8 |
 | `WIDTH`, `HEIGHT` | Image size in pixels |
-| `FRAME_TIMESTAMP` | Time the bridge received the frame |
+| `FRAME_TIMESTAMP` | Time the bridge received the frame, in microseconds since the Unix epoch |
 | `FRAME_SIZE` | Number of bytes in `FRAME` |
 
 Each frame record adds 18 bytes of metadata plus `FRAME_SIZE` bytes of image

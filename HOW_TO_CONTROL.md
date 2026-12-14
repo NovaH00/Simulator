@@ -38,7 +38,13 @@ format from `SPECS.md`.
 
 ## Start the Bridge
 
-The bridge normally starts with the simulator. If it is not running, start it manually.
+The bridge normally starts with the simulator. If it is not running, start it manually. Check first:
+
+```bash
+rosnode list | grep remote_bridge
+```
+
+Do not start a second bridge. A second node with the same name replaces the first one and can leave no bridge listening.
 
 Use the launch file:
 

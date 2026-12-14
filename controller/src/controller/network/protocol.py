@@ -3,6 +3,10 @@ import time
 from dataclasses import dataclass
 from enum import Enum
 
+import cv2
+import numpy as np
+
+from controller.utils.image import NumpyImage
 from controller.utils.number import to_u32, to_u64
 
 from .transport import Socket
@@ -265,6 +269,33 @@ class VideoFrame:
         """Return the number of bytes in the frame."""
         return len(self.frame)
 
+    def to_numpy(self) -> NumpyImage:
+        """Return the frame as a BGR8 numpy array."""
+        if self.encoding is FrameEncoding.JPEG:
+            data = np.frombuffer(self.frame, dtype=np.uint8)
+            image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+
+            if image is None:
+                raise ValueError("could not decode JPEG frame")
+
+            return image
+
+        if self.encoding is FrameEncoding.BGR8:
+            expected = self.width * self.height * 3
+
+            if len(self.frame) != expected:
+                raise ValueError(
+                    f"BGR8 frame size must be {expected} bytes, "
+                    f"got {len(self.frame)}"
+                )
+
+            data = np.frombuffer(self.frame, dtype=np.uint8)
+            return data.reshape((self.height, self.width, 3))
+
+        raise ValueError(
+            f"unsupported frame encoding: {self.encoding}"
+        )
+
 
 @dataclass
 class VideoMessage:
@@ -287,6 +318,29 @@ class VideoMessage:
     def frame_count(self) -> int:
         """Return the number of frames in the message."""
         return len(self.frames)
+
+    def get_front(self) -> VideoFrame | None:
+        """Return the front camera frame, or None if it is missing."""
+        return self._get_frame(CameraID.FRONT)
+
+    def get_right(self) -> VideoFrame | None:
+        """Return the right camera frame, or None if it is missing."""
+        return self._get_frame(CameraID.RIGHT)
+
+    def get_left(self) -> VideoFrame | None:
+        """Return the left camera frame, or None if it is missing."""
+        return self._get_frame(CameraID.LEFT)
+
+    def get_back(self) -> VideoFrame | None:
+        """Return the back camera frame, or None if it is missing."""
+        return self._get_frame(CameraID.REAR)
+
+    def _get_frame(self, camera_id: CameraID) -> VideoFrame | None:
+        for frame in self.frames:
+            if frame.camera_id is camera_id:
+                return frame
+
+        return None
 
     def to_bytes(self) -> bytes:
         flags = encode_flags(

@@ -110,6 +110,41 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(message.payload.frames[0].frame_size, 8)
         self.assert_close(message.payload.speed, video.speed)
 
+    def test_video_frame_getters(self) -> None:
+        front = VideoFrame(
+            CameraID.FRONT, FrameEncoding.JPEG, 1, 1, 1, b"front"
+        )
+        right = VideoFrame(
+            CameraID.RIGHT, FrameEncoding.JPEG, 1, 1, 2, b"right"
+        )
+        left = VideoFrame(
+            CameraID.LEFT, FrameEncoding.JPEG, 1, 1, 3, b"left"
+        )
+        back = VideoFrame(
+            CameraID.REAR, FrameEncoding.JPEG, 1, 1, 4, b"back"
+        )
+
+        video = VideoMessage(
+            0.0,
+            0.0,
+            True,
+            True,
+            True,
+            False,
+            [front, right, left, back],
+        )
+
+        self.assertIs(video.get_front(), front)
+        self.assertIs(video.get_right(), right)
+        self.assertIs(video.get_left(), left)
+        self.assertIs(video.get_back(), back)
+
+        empty = VideoMessage(0.0, 0.0, True, True, True, False, [])
+        self.assertIsNone(empty.get_front())
+        self.assertIsNone(empty.get_right())
+        self.assertIsNone(empty.get_left())
+        self.assertIsNone(empty.get_back())
+
     def test_status_round_trip(self) -> None:
         status = StatusMessage(
             StatusLevel.WARN,

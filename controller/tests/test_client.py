@@ -2,6 +2,7 @@ import unittest
 
 from controller.network import (
     Client,
+    DriveMessage,
     Protocol,
     ProtocolError,
     TelemetryMessage,
@@ -76,12 +77,12 @@ class ClientTests(unittest.TestCase):
         self.assertTrue(socket.closed)
         self.assertFalse(client.connected)
 
-    def test_send_drive(self) -> None:
+    def test_send_drive_message(self) -> None:
         socket = FakeSocket()
         client = Client(socket_factory=FakeFactory(socket))
         client.connect()
 
-        client.send_drive(0.2, 10.0)
+        client.send(DriveMessage(0.2, 10.0))
 
         self.assertEqual(len(socket.sent), 1)
         message = Protocol.parse_message(socket.sent[0])
@@ -143,7 +144,7 @@ class ClientTests(unittest.TestCase):
         client.connect()
 
         with self.assertRaises(ConnectionError):
-            client.send_drive(0.1, 0.0)
+            client.send(DriveMessage(0.1, 0.0))
 
         self.assertTrue(socket.closed)
         self.assertFalse(client.connected)
@@ -154,9 +155,9 @@ class ClientTests(unittest.TestCase):
         client = Client(socket_factory=FakeFactory(first, second))
 
         client.connect()
-        client.send_drive(0.0, 0.0)
+        client.send(DriveMessage(0.0, 0.0))
         client.reconnect()
-        client.send_drive(0.0, 0.0)
+        client.send(DriveMessage(0.0, 0.0))
 
         first_message = Protocol.parse_message(first.sent[0])
         second_message = Protocol.parse_message(second.sent[0])
@@ -168,7 +169,7 @@ class ClientTests(unittest.TestCase):
         client = Client(socket_factory=FakeFactory())
 
         with self.assertRaises(RuntimeError):
-            client.send_drive(0.0, 0.0)
+            client.send(DriveMessage(0.0, 0.0))
 
         with self.assertRaises(RuntimeError):
             client.receive()
