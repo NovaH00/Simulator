@@ -9,7 +9,7 @@ if img is None:
     raise RuntimeError("u fked sumthing up")
 
 height, width = img.shape[:2]
-starting_point = (width // 2, height - 1)
+starting_point = (width // 2, height - 50)
 max_distance = float(max(height, width))
 
 end_points = cast_rays(img, starting_point, max_distance=max_distance)

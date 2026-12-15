@@ -13,6 +13,7 @@ from controller.utils.visualization.ray_casting import show_rays
 
 SPEED = 0.2
 STEER_ANGLE = 20.0
+MAX_LANE_STEER_ANGLE = 30.0
 LOOP_RATE_HZ = 20.0
 TELEMETRY_PRINT_PERIOD = 1.0
 FRONT_CAMERA_WINDOW = "front camera"
@@ -216,6 +217,7 @@ def _drive_command(
 def main() -> None:
     """Drive the vehicle with the keyboard and show the front camera."""
     stop_event = threading.Event()
+    lane_mode_event = threading.Event()
     pressed: set[str] = set()
     lock = threading.Lock()
 
@@ -225,6 +227,16 @@ def main() -> None:
         if name == "esc":
             stop_event.set()
             return False
+
+        if name == "t":
+            with lock:
+                was_pressed = "t" in pressed
+
+            if not was_pressed:
+                if lane_mode_event.is_set():
+                    lane_mode_event.clear()
+                else:
+                    lane_mode_event.set()
 
         if name is not None:
             with lock:
@@ -280,24 +292,20 @@ def main() -> None:
         return
 
     last_telemetry_print = 0.0
+    last_ray_angle: float | None = None
+    last_lane_following = False
 
     try:
         print("W/S or Up/Down: forward/reverse")
         print("A/D or Left/Right: steer")
         print("Space: stop")
+        print("T: toggle lane following")
         print("Esc: quit")
 
         next_tick = time.monotonic()
 
         while not stop_event.is_set():
             speed, angle = _drive_command(pressed, lock)
-
-            try:
-                vehicle.drive(speed, angle)
-            except RuntimeError as exc:
-                if not stop_event.is_set():
-                    print(f"Drive stopped: {exc}")
-                break
 
             video = vehicle.get_video()
             if video is not None:
@@ -309,11 +317,14 @@ def main() -> None:
                 if image is not None:
                     height, width = image.shape[:2]
                     starting_point = (width // 2, height - 1)
-                    end_points = cast_rays(image, starting_point)
+                    end_points = cast_rays(
+                        image, starting_point, num_rays=201
+                    )
                     ray_angle = line_angle(
                         end_points,
                         starting_point,
                     )
+                    last_ray_angle = ray_angle
                     overlay = show_rays(
                         image,
                         starting_point,
@@ -323,6 +334,32 @@ def main() -> None:
                     cv2.imshow(FRONT_CAMERA_WINDOW, overlay)
 
             cv2.waitKey(1)
+
+            lane_following = lane_mode_event.is_set()
+            if lane_following != last_lane_following:
+                last_lane_following = lane_following
+                state = "on" if lane_following else "off"
+                print(f"Lane following {state}")
+
+            if lane_following:
+                with lock:
+                    stop_requested = "space" in pressed
+
+                if stop_requested or last_ray_angle is None:
+                    speed, angle = 0.0, 0.0
+                else:
+                    speed = SPEED
+                    angle = max(
+                        -MAX_LANE_STEER_ANGLE,
+                        min(MAX_LANE_STEER_ANGLE, last_ray_angle),
+                    )
+
+            try:
+                vehicle.drive(speed, angle)
+            except RuntimeError as exc:
+                if not stop_event.is_set():
+                    print(f"Drive stopped: {exc}")
+                break
 
             while True:
                 status = vehicle.get_status()
